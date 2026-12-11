@@ -380,3 +380,40 @@ None of these are required for current use.
 ## License
 
 MIT
+
+## SQLite lock contention
+
+All endpoints use `database.php`, which installs a 5-second SQLite busy timeout
+before preparing queries. Short locks from other connections are allowed to
+clear; a lock lasting longer can still return an error. This does not identify
+or terminate the process holding a lock.
+
+Deploy `database.php` together with the changed endpoint files. No schema
+migration is required. Save requests no longer change the persistent journal
+mode while serving traffic, and release their SELECT cursors before retention
+cleanup. Existing WAL databases remain in WAL mode; existing rollback-journal
+databases keep their current mode.
+
+If locking persists, inspect the database's journal mode, filesystem, directory
+permissions and other users of the database (including maintenance scripts and
+interactive SQLite clients). Check for transactions left open. Do not delete
+`-wal`, `-shm` or journal files to clear a lock; they can contain committed data.
+
+WAL can improve reader/writer concurrency on a local filesystem. Enable it only
+during a maintenance window after stopping database traffic and making a
+SQLite-consistent backup. Use SQLite's `PRAGMA journal_mode=WAL;` and verify the
+returned mode is `wal`. The containing directory must be writable for SQLite's
+sidecar files. WAL is unsuitable for databases shared across machines over a
+network filesystem. Do not change journal mode on every HTTP request.
+
+Regression checks (PHP CLI with the SQLite3 extension, and Python 3):
+
+```sh
+python3 tests/database-locking.py
+# If PHP is not on PATH:
+PHP_BIN=/path/to/php python3 tests/database-locking.py
+```
+
+The test reproduces immediate failure without the timeout, verifies reads and
+writes under concurrent locks in rollback and WAL modes, and checks that a
+persistent lock has a bounded wait. It uses temporary databases only.

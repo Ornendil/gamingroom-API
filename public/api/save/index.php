@@ -20,7 +20,8 @@ if (!file_exists($DB_PATH)) {
     exit;
 }
 
-$db = new SQLite3($DB_PATH);
+require_once ROOT . '/database.php';
+$db = openTenantDatabase($DB_PATH);
 if (!$db) {
     writeLog("DB connection failed on save. DB_PATH=" . $DB_PATH, "Error");
     http_response_code(500);
@@ -28,7 +29,7 @@ if (!$db) {
     exit;
 }
 
-$db->exec('PRAGMA journal_mode = WAL;');
+// Journal mode is configured during maintenance, never during a request.
 
 // Create table if it doesn't exist (NO status column)
 $db->exec("
@@ -142,6 +143,8 @@ if (!$res) {
     exit;
 }
 
+$res->finalize();
+$stmt->close();
 $newId = $db->lastInsertRowID();
 
 $new_session_stmt = $db->prepare("SELECT * FROM gaming_sessions WHERE id = :id");
@@ -152,8 +155,11 @@ if ($new_session_stmt) {
     $nr = $new_session_stmt->execute();
     if ($nr) {
         $newSession = $nr->fetchArray(SQLITE3_ASSOC) ?: null;
+        $nr->finalize();
     }
 }
+
+if ($new_session_stmt) $new_session_stmt->close();
 
 // Fetch sessions for today
 $current_sessions_stmt = $db->prepare("
@@ -178,6 +184,9 @@ $sessions = [];
 while ($row = $r->fetchArray(SQLITE3_ASSOC)) {
     $sessions[] = $row;
 }
+
+$r->finalize();
+$current_sessions_stmt->close();
 
 // ---- Retention ---------------------------------------------
 
