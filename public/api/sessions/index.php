@@ -15,7 +15,8 @@ if (!file_exists($DB_PATH)) {
     exit;
 }
 
-$db = new SQLite3($DB_PATH);
+require_once ROOT . '/database.php';
+$db = openTenantDatabase($DB_PATH);
 if (!$db) {
     writeLog("Database connection failed on /api/sessions/. DB_PATH=" . $DB_PATH, "Error");
     http_response_code(500);
