@@ -7,13 +7,14 @@
   ],
   "authMode": "lnr_or_name",
   "slotMinutes": 15,
+  "earlyStartMinutes": 10,
   "defaultSessionSlots": 2,
   "devices": [
     {
       "id": "pc1",
       "label": "PC 1",
       "type": "pc"
-    },
+    }
   ],
   "openingHours": {
     "monday": null,

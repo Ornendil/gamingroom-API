@@ -92,6 +92,8 @@ foreach ($devices as $d) {
     ];
 }
 
+require_once ROOT . '/tenantSettings.php';
+
 // Build response
 $response = [
     'status' => 'success',
@@ -101,6 +103,7 @@ $response = [
         'authMode' => (string)($TENANT_CONFIG['authMode'] ?? 'name'),
         'retentionDays' => (int)($TENANT_CONFIG['retentionDays'] ?? 1),
         'slotMinutes' => (int)($TENANT_CONFIG['slotMinutes'] ?? 15),
+        'earlyStartMinutes' => earlyStartMinutes($TENANT_CONFIG),
         'defaultSessionSlots' => (int)($TENANT_CONFIG['defaultSessionSlots'] ?? 2),
         'timezone' => $tz,
         'serverTime' => $now->format(DATE_ATOM),
