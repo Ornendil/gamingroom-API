@@ -24,7 +24,7 @@ if (!$db) {
 $current_date = date('Y-m-d');
 
 // Build query + params
-$query = 'SELECT * FROM gaming_sessions WHERE date = :currentDate';
+$query = 'SELECT * FROM gaming_sessions WHERE {tenant} date = :currentDate';
 $params = [
     ':currentDate' => [$current_date, SQLITE3_TEXT],
 ];

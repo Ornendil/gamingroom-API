@@ -22,7 +22,7 @@ require_once ROOT . '/csrf/validate.php';
 require_once ROOT . '/auth.php';
 
 // DB
-if (!file_exists($DB_PATH)) {
+if (!databaseUsesMariaDb() && !file_exists($DB_PATH)) {
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => 'Database missing']);
     exit;
@@ -67,7 +67,7 @@ $id = (int)$id;
 // Recommended safety: only delete today's sessions
 $current_date = date('Y-m-d');
 
-$stmt = $db->prepare('DELETE FROM gaming_sessions WHERE id = :id');
+$stmt = $db->prepare('DELETE FROM gaming_sessions WHERE {tenant} id = :id');
 if (!$stmt) {
     writeLog("Failed to prepare delete statement: " . $db->lastErrorMsg(), "Error");
     http_response_code(500);
@@ -77,7 +77,7 @@ if (!$stmt) {
 }
 
 $stmt->bindValue(':id', $id, SQLITE3_INTEGER);
-$stmt->bindValue(':date', $current_date, SQLITE3_TEXT);
+
 
 $res = $stmt->execute();
 

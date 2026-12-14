@@ -22,7 +22,7 @@ require_once ROOT . '/csrf/validate.php';
 require_once ROOT . '/auth.php';
 
 // DB
-if (!file_exists($DB_PATH)) {
+if (!databaseUsesMariaDb() && !file_exists($DB_PATH)) {
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => 'Database missing']);
     exit;
@@ -76,7 +76,7 @@ $stmt = $db->prepare('
     UPDATE gaming_sessions
     SET lnr = :lnr,
         last_updated = :last_updated
-    WHERE id = :id
+    WHERE {tenant} id = :id
 ');
 
 if (!$stmt) {

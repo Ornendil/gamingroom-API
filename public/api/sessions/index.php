@@ -9,7 +9,7 @@ require_once ROOT . '/apiHeaders.php';
 require_once ROOT . '/rateLimit.php';
 
 // DB
-if (!file_exists($DB_PATH)) {
+if (!databaseUsesMariaDb() && !file_exists($DB_PATH)) {
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => 'Database missing']);
     exit;
@@ -29,7 +29,7 @@ $current_date = date('Y-m-d');
 // Build query + params
 $query = 'SELECT id, computer, time_slot, fra, til, navn, lnr, last_updated
           FROM gaming_sessions
-          WHERE date = :currentDate';
+          WHERE {tenant} date = :currentDate';
 $params = [
     ':currentDate' => [$current_date, SQLITE3_TEXT],
 ];

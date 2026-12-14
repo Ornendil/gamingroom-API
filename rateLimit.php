@@ -137,6 +137,21 @@ $timeWindow      = (int)$profile['timeWindow'];
 $emergencyCap    = (int)$profile['emergencyCap'];
 $emergencyWindow = (int)$profile['emergencyWindow'];
 
+if (databaseUsesMariaDb()) {
+    require_once ROOT . '/mariaRateLimit.php';
+    $allowed = ApiTiming::measure('rate_database', static fn() => consumeMariaRateLimit(
+        mariaDbConnection(), hash('sha256', $tenantSlug . '|' . $ip . '|' . $endpoint), $profile
+    ));
+    ApiTiming::finish('rate_limit');
+    if (!$allowed) {
+        http_response_code(429);
+        header('Retry-After: ' . $timeWindow);
+        echo json_encode(['status'=>'error','message'=>'Rate limit exceeded']);
+        exit;
+    }
+    return;
+}
+
 // Ensure tmp exists
 $rateLimitDir = ROOT . '/tmp/';
 if (!is_dir($rateLimitDir)) {
