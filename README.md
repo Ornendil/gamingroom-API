@@ -138,6 +138,7 @@ Example `tenant.json`:
   "authMode": "lnr_or_name",
   "slotMinutes": 15,
   "defaultSessionSlots": 2,
+  "earlyStartMinutes": 10,
   "devices": [
     { "id": "pc1", "label": "PC 1", "type": "pc" }
   ],
@@ -417,3 +418,19 @@ PHP_BIN=/path/to/php python3 tests/database-locking.py
 The test reproduces immediate failure without the timeout, verifies reads and
 writes under concurrent locks in rollback and WAL modes, and checks that a
 persistent lock has a bounded wait. It uses temporary databases only.
+
+
+## Tenant early start
+
+`earlyStartMinutes` in the API tenant's `tenant.json` controls the early-start
+window. The public `/api/tenant/` response exposes it. The default is **10**;
+set **15** for a quarter-hour window, or **0** to disable early start.
+Use an integer from 0 to 1440; missing or invalid values fall back to 10.
+
+The admin reservation's start and end times remain authoritative and unchanged.
+An existing reservation covering the current time takes priority. The agent
+allows the next player to begin within the configured window; the display uses
+that same window for “Skal snart spille”, without claiming the player has started.
+The agent refreshes settings with session polling and retains the last successful
+setting on tenant API failure (initially 10). The display loads settings when
+opened; reload it after changing tenant configuration.
