@@ -434,3 +434,23 @@ that same window for “Skal snart spille”, without claiming the player has st
 The agent refreshes settings with session polling and retains the last successful
 setting on tenant API failure (initially 10). The display loads settings when
 opened; reload it after changing tenant configuration.
+
+## Concurrent admin sessions and refresh
+
+There is no single-session limit per username. Each independent browser cookie
+jar can log in, refresh, and log out independently. A refresh validates the
+HttpOnly refresh cookie, then returns a matching CSRF token for the current PHP
+session together with the new access token and username. If PHP garbage
+collection has removed its session, refresh recreates CSRF state; an existing
+CSRF token remains stable so other tabs are not invalidated on routine refresh.
+
+Deploy `jwt/refresh.php`, `public/api/refresh/index.php` and
+`public/api/login/index.php` before the updated admin frontend. These changes
+are additive for old clients. Secure cookies still require HTTPS in deployment.
+
+Run `PHP_BIN=/path/to/php python3 tests/auth-sessions.py` to verify independent
+same/different-user browser sessions, CSRF recovery after PHP session loss and
+independent logout. Requires PHP CLI with SQLite3 and mbstring, and Python 3.
+The test starts its own loopback server and uses temporary data only. It sends
+Secure cookies explicitly for the HTTP-only test server; it does not validate
+HTTPS transport or Edge password synchronization.
