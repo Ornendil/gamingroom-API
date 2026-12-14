@@ -10,7 +10,7 @@ if (!startCsrfSession()) {
 
 $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
 $expectedCsrfToken = $_SESSION['csrf_token'] ?? null;
-session_write_close();
+ApiTiming::measure('session_close', static fn() => session_write_close());
 
 if (empty($csrfToken) || !is_string($expectedCsrfToken) || !hash_equals($expectedCsrfToken, $csrfToken)) {
     writeLog("CSRF token validation failed for session ID: " . session_id(), "ERROR");

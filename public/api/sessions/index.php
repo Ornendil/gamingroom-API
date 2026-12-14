@@ -61,7 +61,7 @@ if (isset($_GET['id']) && $_GET['id'] !== '' && filter_var($_GET['id'], FILTER_V
 $query .= ' ORDER BY computer, time_slot';
 
 // Prepare + bind
-$stmt = $db->prepare($query);
+$stmt = ApiTiming::measure('db_prepare', static fn() => $db->prepare($query));
 if (!$stmt) {
     writeLog("Failed to prepare SQL on /api/sessions/: " . $db->lastErrorMsg(), "Error");
     http_response_code(500);
@@ -74,7 +74,7 @@ foreach ($params as $key => [$val, $type]) {
     $stmt->bindValue($key, $val, $type);
 }
 
-$results = $stmt->execute();
+$results = ApiTiming::measure('db_execute', static fn() => $stmt->execute());
 if (!$results) {
     writeLog("Query failed on /api/sessions/: " . $db->lastErrorMsg(), "Error");
     http_response_code(500);
@@ -88,6 +88,7 @@ $data = [];
 $maxEntries = 500;
 $count = 0;
 
+ApiTiming::start('db_fetch');
 while ($row = $results->fetchArray(SQLITE3_ASSOC)) {
     $data[] = [
         'id' => $row['id'],
@@ -102,6 +103,7 @@ while ($row = $results->fetchArray(SQLITE3_ASSOC)) {
     if (++$count >= $maxEntries) break;
 }
 
+ApiTiming::finish('db_fetch');
 $db->close();
 
 echo json_encode($data, JSON_UNESCAPED_UNICODE);

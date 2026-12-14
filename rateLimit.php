@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+ApiTiming::start('rate_limit');
+
 /**
  * rateLimit.php
  *
@@ -15,6 +17,7 @@ declare(strict_types=1);
 // 0) Skip CORS preflight
 // ------------------------------------------------------------
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+    ApiTiming::finish('rate_limit');
     return;
 }
 
@@ -146,6 +149,7 @@ $rateLimitFile = $rateLimitDir . 'rate_limit_' . md5($tenantSlug . '|' . $ip . '
 // ------------------------------------------------------------
 // 4) Load timestamps
 // ------------------------------------------------------------
+ApiTiming::start('rate_read');
 $requestTimes = [];
 if (file_exists($rateLimitFile)) {
     $decoded = json_decode((string)file_get_contents($rateLimitFile), true);
@@ -154,6 +158,7 @@ if (file_exists($rateLimitFile)) {
     }
 }
 
+ApiTiming::finish('rate_read');
 $currentTime = time();
 
 // Keep only entries within the emergency window (outer window)
@@ -191,7 +196,7 @@ if (count($requestTimes) >= $emergencyCap) {
 // 6) Record current request
 // ------------------------------------------------------------
 $requestTimes[] = $currentTime;
-$ok = @file_put_contents($rateLimitFile, json_encode($requestTimes), LOCK_EX);
+$ok = ApiTiming::measure('rate_write', static fn() => @file_put_contents($rateLimitFile, json_encode($requestTimes), LOCK_EX));
 if ($ok === false) {
     rateLimitLog("[Warn] Failed writing rate limit file: $rateLimitFile");
 }
@@ -199,9 +204,13 @@ if ($ok === false) {
 // ------------------------------------------------------------
 // 7) Periodic cleanup (once per request, cheap enough at your scale)
 // ------------------------------------------------------------
+ApiTiming::start('rate_cleanup');
 $expirationTime = 86400; // 24h
 foreach (glob($rateLimitDir . "rate_limit_*.json") as $file) {
     if (is_file($file) && filemtime($file) < ($currentTime - $expirationTime)) {
         @unlink($file);
     }
 }
+
+ApiTiming::finish('rate_cleanup');
+ApiTiming::finish('rate_limit');

@@ -4,6 +4,7 @@ Secure cookies are sent explicitly by the harness because PHP serves HTTP only.
 """
 import json, os, pathlib, secrets, shutil, socket, sqlite3, subprocess, tempfile, time
 import urllib.request, urllib.error, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from http.cookies import SimpleCookie
 source=pathlib.Path(__file__).resolve().parents[1]
 php=os.environ.get('PHP_BIN','php')
@@ -42,6 +43,7 @@ with tempfile.TemporaryDirectory() as directory:
                     for value in response.headers.get_all('Set-Cookie',[]):
                         cookie=SimpleCookie(); cookie.load(value)
                         for key,morsel in cookie.items(): self.cookies[key]=morsel.value
+                    self.last_headers=response.headers
                     return response.status,json.load(response)
                 def login(self,user):
                     status,self.tokens=self.call('login',{'username':user,'password':'fixture-password'}); assert status==200
@@ -65,4 +67,20 @@ with tempfile.TemporaryDirectory() as directory:
             print('PASS logout does not invalidate other browsers')
             missing=Browser(); assert missing.call('refresh',{})[0]==401
             print('PASS missing refresh cookie is rejected')
+            second.call('data')
+            assert second.last_headers.get('Server-Timing') is None
+            config=json.loads((tenant/'tenant.json').read_text()); config['diagnosticTiming']=True
+            (tenant/'tenant.json').write_text(json.dumps(config))
+            lock=sqlite3.connect(tenant/'gamingrom.db'); lock.execute('BEGIN EXCLUSIVE')
+            with ThreadPoolExecutor() as pool:
+                pending=pool.submit(second.call,'data')
+                time.sleep(.3); lock.rollback()
+                assert pending.result()[0]==200
+            lock.close()
+            metrics={part.split(';')[0].strip():float(part.split('dur=')[1]) for part in second.last_headers['Server-Timing'].split(',')}
+            assert metrics['db_prepare']>=150, metrics
+            assert metrics['php']>=metrics['db_prepare'], metrics
+            assert {'bootstrap','rate_limit','rate_cleanup','db_open','db_execute','db_fetch','auth'} <= metrics.keys()
+            assert all(set(key) <= set('abcdefghijklmnopqrstuvwxyz_') for key in metrics)
+            print('PASS opt-in Server-Timing locates an injected database lock; disabled by default')
         finally: process.terminate(); process.wait(timeout=5)

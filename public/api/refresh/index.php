@@ -18,7 +18,7 @@ if ($refreshToken === '') {
     exit;
 }
 
-$validationResult = refreshAccessToken($refreshToken);
+$validationResult = ApiTiming::measure('refresh_auth', static fn() => refreshAccessToken($refreshToken));
 
 if (!is_array($validationResult) || ($validationResult['status'] ?? '') !== 'success') {
     // Keep logs non-sensitive
