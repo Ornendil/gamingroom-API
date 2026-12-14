@@ -28,7 +28,11 @@ if (!is_array($validationResult) || ($validationResult['status'] ?? '') !== 'suc
     exit;
 }
 
+require_once ROOT . '/csrf/generate.php';
+
 echo json_encode([
     'status' => 'success',
-    'accessToken' => $validationResult['accessToken']
+    'accessToken' => $validationResult['accessToken'],
+    'csrfToken' => $_SESSION['csrf_token'],
+    'username' => $validationResult['username']
 ], JSON_UNESCAPED_UNICODE);

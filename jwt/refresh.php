@@ -98,7 +98,7 @@ function refreshAccessToken(string $refreshToken): array {
 
         $newAccessToken = $newHeader . '.' . $encodedNewPayload . '.' . $encodedNewSig;
 
-        return ['status' => 'success', 'accessToken' => $newAccessToken];
+        return ['status' => 'success', 'accessToken' => $newAccessToken, 'username' => $sub];
 
     } catch (Throwable $e) {
         writeLog("Refresh access token exception: " . $e->getMessage(), "Error");

@@ -90,7 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         echo json_encode([
             'status' => 'success',
             'accessToken' => $tokens['accessToken'],
-            'csrfToken' => $_SESSION['csrf_token']
+            'csrfToken' => $_SESSION['csrf_token'],
+            'username' => $username
         ]);
 
 
