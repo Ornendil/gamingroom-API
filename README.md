@@ -484,3 +484,52 @@ collection may scan its save directory. Large directories or slow/shared storage
 can make these expensive. Measure directory size, filesystem latency, PHP worker
 availability, logging and rate-limit processing before attributing all delay to
 SQLite. `tenant/` and `refresh/` do not query SQLite.
+
+## Measure production latency
+
+To diagnose remaining latency, deploy all PHP changes in the
+`diagnostic/api-latency` branch together, including the new `timing.php`.
+Temporarily add this boolean setting to the affected tenant's `tenant.json`:
+
+```json
+"diagnosticTiming": true
+```
+
+Keep the file valid JSON (commas between entries). No admin rebuild is needed.
+Reload the admin page, select a slow `data/` request in browser Network tools,
+and copy its **Response Headers → Server-Timing** value together with the
+**Timing** breakdown/TTFB. Include a `tenant/` and `refresh/` sample for comparison.
+Share these timing fields only; request headers/cookies contain credentials.
+
+Example interpretation:
+
+| Metric | Work measured |
+| --- | --- |
+| `php` | PHP request initialization through response headers |
+| `bootstrap` | Tenant discovery/configuration loading |
+| `rate_limit` | Entire rate limiter, including its nested metrics |
+| `rate_read`, `rate_write` | Reading/writing the current rate-limit bucket |
+| `rate_cleanup` | Directory scan and stale rate-limit file cleanup |
+| `db_open` | SQLite connection opening |
+| `db_prepare`, `db_execute`, `db_fetch` | Preparing/executing/reading data and sessions queries |
+| `auth`, `refresh_auth` | Admin access validation / refresh-cookie validation |
+| `session_open`, `session_close` | Opening and saving/releasing PHP session state |
+| `log_write` | Appending to the application log, including lock waits |
+
+Only operations used by a request appear. Durations are milliseconds. Metrics
+can overlap (`rate_cleanup` is part of `rate_limit`, and all are inside `php`);
+do not sum them. Active spans are included on early error responses as well.
+No buffering is added: `php` stops when headers are sent, not at last-byte receipt.
+
+If `db_prepare` takes seconds, inspect SQLite locking/schema access. If
+`rate_cleanup` dominates, investigate rate-limit file count and storage. If the
+browser's server wait is several seconds but `php` is only milliseconds, inspect
+web-server/PHP worker queuing, proxies and transport using server access logs;
+these are not measured by the PHP metric. Timing headers establish where time
+was spent, not which external process owns a lock.
+
+Remove the setting or set it to `false` after diagnosis. It is strictly opt-in;
+only the boolean `true` enables the header. It contains durations and fixed
+operation names, without tokens, usernames, paths, SQL or reservation data.
+Regression coverage in `tests/auth-sessions.py` verifies opt-in behavior and
+attributes a controlled SQLite lock to `db_prepare`.

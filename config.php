@@ -3,7 +3,16 @@ declare(strict_types=1);
 
 define('ROOT', __DIR__); // This will hold the absolute path to the `gamingroom-admin` directory.
 
+require_once ROOT . '/timing.php';
+ApiTiming::start('bootstrap');
 require_once ROOT . '/bootstrap.php';
+ApiTiming::finish('bootstrap');
+
+if (($TENANT_CONFIG['diagnosticTiming'] ?? false) === true) {
+    header_register_callback(static function (): void {
+        header('Server-Timing: ' . ApiTiming::headerValue());
+    });
+}
 
 $cookieDefaults = [
     'path'     => '/',              // Available throughout the domain
@@ -24,5 +33,5 @@ function startCsrfSession(): bool
         'lifetime' => 3600 * 24 * 7,
         ...$cookieDefaults,
     ]);
-    return session_start();
+    return ApiTiming::measure('session_open', static fn() => session_start());
 }

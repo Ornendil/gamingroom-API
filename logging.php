@@ -29,5 +29,5 @@ function writeLog(
         $contextStr
     );
 
-    file_put_contents($logFile, $line, FILE_APPEND | LOCK_EX);
+    ApiTiming::measure('log_write', static fn() => file_put_contents($logFile, $line, FILE_APPEND | LOCK_EX));
 }
