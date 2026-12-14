@@ -13,13 +13,16 @@ $cookieDefaults = [
     'samesite' => 'Strict',         // Prevents sending with cross-site requests
 ];
 
-// CSRF Session config (once, globally)
-session_save_path(ROOT . '/tmp');
-
-if (session_status() !== PHP_SESSION_ACTIVE) {
+// Session state is needed only while reading/writing CSRF or logging out.
+// Public and JWT-authenticated reads must not wait for another request's lock.
+function startCsrfSession(): bool
+{
+    global $cookieDefaults;
+    if (session_status() === PHP_SESSION_ACTIVE) return true;
+    session_save_path(ROOT . '/tmp');
     session_set_cookie_params([
         'lifetime' => 3600 * 24 * 7,
         ...$cookieDefaults,
     ]);
-    session_start();
+    return session_start();
 }

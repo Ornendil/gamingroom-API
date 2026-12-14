@@ -454,3 +454,33 @@ independent logout. Requires PHP CLI with SQLite3 and mbstring, and Python 3.
 The test starts its own loopback server and uses temporary data only. It sends
 Secure cookies explicitly for the HTTP-only test server; it does not validate
 HTTPS transport or Edge password synchronization.
+
+## Avoid PHP session queues
+
+`config.php` no longer opens a PHP session for every request. Public tenant and
+session reads, and JWT-authenticated admin reads, do not need PHP session state.
+CSRF generation and validation open it only for their short read/update and
+close it before database operations or logging. Logout explicitly opens and
+destroys its own session. This avoids holding a browser's session-file lock
+while a request waits for SQLite, disk I/O or other slow work.
+
+Deploy these files **together**: `config.php`, `csrf/generate.php`,
+`csrf/validate.php`, and `public/api/logout/index.php`. No admin rebuild or
+database migration is needed. Keep the existing writable `tmp/` directory.
+
+Run `PHP_BIN=/path/to/php python3 tests/session-contention.py` for real
+multi-process PHP file-lock checks. It verifies that tenant/data/session reads
+bypass a held session lock, generation/validation release their locks before
+slow work, and incorrect CSRF is still rejected. Also rerun
+`tests/auth-sessions.py` to check login/refresh/save/logout and session recovery.
+
+A session queue is not the only possible source of latency. If slow responses
+remain after deployment, inspect the browser Network Timing breakdown and
+compare web-server request time with upstream/PHP time. Waiting for server
+response includes PHP worker queues and server work; DNS, connection and browser
+queue timings describe different delays. The current rate limiter also scans
+all rate-limit files in `tmp/` on each successful request, and PHP session garbage
+collection may scan its save directory. Large directories or slow/shared storage
+can make these expensive. Measure directory size, filesystem latency, PHP worker
+availability, logging and rate-limit processing before attributing all delay to
+SQLite. `tenant/` and `refresh/` do not query SQLite.
