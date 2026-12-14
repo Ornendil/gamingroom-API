@@ -10,6 +10,13 @@ require_once ROOT . '/rateLimit.php';
 // require_once ROOT . '/csrf/validate.php';
 // require_once ROOT . '/auth.php';
 
+// Logout is one of the few operations that must modify the PHP session.
+if (!startCsrfSession()) {
+    http_response_code(500);
+    echo json_encode(['status' => 'error', 'message' => 'Could not open session']);
+    exit;
+}
+
 // Clear refresh token cookie (match original attributes!)
 setcookie(
     "refreshToken",
@@ -21,7 +28,7 @@ setcookie(
     ]
 );
 
-// Destroy session (config.php should already have started it)
+// Destroy the session opened above
 $sessid = (session_status() === PHP_SESSION_ACTIVE) ? session_id() : '';
 if (session_status() === PHP_SESSION_ACTIVE) {
     $_SESSION = [];
