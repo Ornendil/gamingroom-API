@@ -11,7 +11,7 @@ require_once ROOT . '/csrf/validate.php';
 require_once ROOT . '/auth.php';
 
 // Connect to tenant SQLite database
-if (!file_exists($DB_PATH)) {
+if (!databaseUsesMariaDb() && !file_exists($DB_PATH)) {
     // If you create DB lazily, you can remove this check.
     // Keeping it makes misconfig obvious.
     writeLog("DB missing on save. DB_PATH=" . $DB_PATH, "Error");
@@ -32,7 +32,7 @@ if (!$db) {
 // Journal mode is configured during maintenance, never during a request.
 
 // Create table if it doesn't exist (NO status column)
-$db->exec("
+if ($db instanceof SQLite3) $db->exec("
 CREATE TABLE IF NOT EXISTS gaming_sessions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     date TEXT,
@@ -113,8 +113,8 @@ $now = time();
 
 // Insert session
 $stmt = $db->prepare('
-    INSERT INTO gaming_sessions (date, last_updated, computer, time_slot, fra, til, navn, lnr)
-    VALUES (:date, :last_updated, :computer, :time_slot, :fra, :til, :navn, :lnr)
+    INSERT INTO gaming_sessions ({tenant_column}date, last_updated, computer, time_slot, fra, til, navn, lnr)
+    VALUES ({tenant_value}:date, :last_updated, :computer, :time_slot, :fra, :til, :navn, :lnr)
 ');
 
 if (!$stmt) {
@@ -147,7 +147,7 @@ $res->finalize();
 $stmt->close();
 $newId = $db->lastInsertRowID();
 
-$new_session_stmt = $db->prepare("SELECT * FROM gaming_sessions WHERE id = :id");
+$new_session_stmt = $db->prepare("SELECT * FROM gaming_sessions WHERE {tenant} id = :id");
 $newSession = null;
 
 if ($new_session_stmt) {
@@ -165,7 +165,7 @@ if ($new_session_stmt) $new_session_stmt->close();
 $current_sessions_stmt = $db->prepare("
     SELECT *
     FROM gaming_sessions
-    WHERE date = :current_date
+    WHERE {tenant} date = :current_date
     ORDER BY computer, time_slot
 ");
 
@@ -196,9 +196,9 @@ if (isset($TENANT_CONFIG['retentionDays']) && filter_var($TENANT_CONFIG['retenti
 }
 
 // If retentionDays=1 => delete dates < today
-$delete_stmt = $db->prepare("DELETE FROM gaming_sessions WHERE date < strftime('%Y-%m-%d', 'now', :offset)");
+$delete_stmt = $db->prepare("DELETE FROM gaming_sessions WHERE {tenant} date < :cutoff");
 if ($delete_stmt) {
-    $delete_stmt->bindValue(':offset', '-' . ($retentionDays - 1) . ' day', SQLITE3_TEXT);
+    $delete_stmt->bindValue(':cutoff', gmdate('Y-m-d', time() - ($retentionDays - 1) * 86400), SQLITE3_TEXT);
     $delete_stmt->execute();
 } else {
     writeLog("Failed to prepare retention delete: " . $db->lastErrorMsg(), "Warn");

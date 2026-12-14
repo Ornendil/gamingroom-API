@@ -27,7 +27,7 @@ require_once ROOT . '/auth.php';
 // writeLog("Authenticated.", "Data fetch");
 
 // Connect to SQLite database
-if (!file_exists($DB_PATH)) {
+if (!databaseUsesMariaDb() && !file_exists($DB_PATH)) {
     http_response_code(500);
     echo json_encode(['error' => 'Database missing']);
     exit;
@@ -114,7 +114,7 @@ $stmt = $db->prepare('
         til = :til,
         computer = :computer,
         last_updated = :last_updated
-    WHERE id = :id
+    WHERE {tenant} id = :id
 ');
 
 if (!$stmt) {

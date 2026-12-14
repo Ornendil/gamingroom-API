@@ -533,3 +533,11 @@ only the boolean `true` enables the header. It contains durations and fixed
 operation names, without tokens, usernames, paths, SQL or reservation data.
 Regression coverage in `tests/auth-sessions.py` verifies opt-in behavior and
 attributes a controlled SQLite lock to `db_prepare`.
+
+## MariaDB storage (recommended for NFS hosting)
+
+See [the migration and deployment guide](docs/MARIADB.md). One MariaDB database
+stores all tenants with enforced query scoping and an indexed schedule. Rate
+limits also use MariaDB instead of NFS files. SQLite remains the default until
+private configuration explicitly selects `mysql`; no automatic migration or
+fallback occurs. Frontend/agent changes are not required.

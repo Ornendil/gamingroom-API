@@ -4,6 +4,23 @@ declare(strict_types=1);
 define('ROOT', __DIR__); // This will hold the absolute path to the `gamingroom-admin` directory.
 
 require_once ROOT . '/timing.php';
+require_once ROOT . '/database.php';
+
+set_exception_handler(static function (Throwable $error): void {
+    error_log('Gamingroom API failed: ' . get_class($error));
+    http_response_code(503);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode(['status'=>'error','message'=>'Service temporarily unavailable']);
+});
+if ((storageConfig()['maintenance'] ?? false) === true && PHP_SAPI !== 'cli') {
+    http_response_code(503);
+    header('Retry-After: 60');
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode(['status'=>'error','message'=>'Maintenance in progress']);
+    exit;
+}
 ApiTiming::start('bootstrap');
 require_once ROOT . '/bootstrap.php';
 ApiTiming::finish('bootstrap');
