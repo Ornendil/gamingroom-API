@@ -541,3 +541,13 @@ stores all tenants with enforced query scoping and an indexed schedule. Rate
 limits also use MariaDB instead of NFS files. SQLite remains the default until
 private configuration explicitly selects `mysql`; no automatic migration or
 fallback occurs. Frontend/agent changes are not required.
+
+## Daily session limit for admin display
+
+Set `"maxDailySessions": 2` in a tenant's `tenant.json`. The public tenant API
+returns this setting; missing/invalid values default to 2. Only positive integers
+are valid. The admin uses it for a badge on matching library-number/name pairs
+that reach the day's limit. It does not reject reservations above the limit.
+Deploy `tenantSettings.php` and `public/api/tenant/index.php` together, then build
+and deploy the admin frontend and reload it to read the updated setting.
+Run `php tests/daily-sessions.php` for configuration regression checks.
