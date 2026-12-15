@@ -8,6 +8,7 @@
   "authMode": "lnr_or_name",
   "slotMinutes": 15,
   "earlyStartMinutes": 10,
+  "maxDailySessions": 2,
   "defaultSessionSlots": 2,
   "devices": [
     {
