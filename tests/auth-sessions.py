@@ -141,4 +141,37 @@ with tempfile.TemporaryDirectory() as directory:
                 assert {'bootstrap','rate_limit','rate_cleanup','db_open','db_execute','db_fetch','auth'} <= metrics.keys()
                 assert all(set(key) <= set('abcdefghijklmnopqrstuvwxyz_') for key in metrics)
                 print('PASS opt-in Server-Timing locates an injected database lock; disabled by default')
+            # Network policy must run before auth, CSRF, rate limits or DB work.
+            network_config=json.loads((tenant/'tenant.json').read_text())
+            network_config['allowedClientNetworks']=['127.0.0.1']
+            (tenant/'tenant.json').write_text(json.dumps(network_config))
+            assert second.call('data')[0]==200
+            assert 'allowedClientNetworks' not in second.call('tenant')[1]['tenant']
+            independent=root/'tenants/unrestricted'
+            shutil.copytree(tenant,independent)
+            independent_config=dict(network_config); independent_config.pop('allowedClientNetworks')
+            (independent/'tenant.json').write_text(json.dumps(independent_config))
+            network_config['allowedClientNetworks']=['192.0.2.10']
+            network_config['trustXForwardedFor']=True
+            (tenant/'tenant.json').write_text(json.dumps(network_config))
+            for endpoint,body in [('login',{}),('refresh',{}),('logout',{}),('tenant',None),('data',None),('sessions',None),('save',{}),('delete',{}),('update/name',{}),('update/lnr',{}),('update/time',{})]:
+                status,result=second.call(endpoint,body)
+                assert status==403 and result['code']=='NETWORK_NOT_ALLOWED',endpoint
+                assert second.last_headers.get('Cache-Control')=='no-store'
+                assert not second.last_headers.get_all('Set-Cookie',[])
+            for method in ('POST','OPTIONS'):
+                request=urllib.request.Request(f'http://127.0.0.1:{port}/api/login/',method=method,headers={'X-Forwarded-For':'192.0.2.10','X-Real-IP':'192.0.2.10','Forwarded':'for=192.0.2.10'})
+                try: urllib.request.urlopen(request); raise AssertionError('Forged headers bypassed policy')
+                except urllib.error.HTTPError as error: assert error.code==403
+            assert Browser('unrestricted').call('tenant')[0]==200
+            network_config['allowedClientNetworks']=[]
+            (tenant/'tenant.json').write_text(json.dumps(network_config))
+            assert second.call('tenant')[0]==403
+            network_config['allowedClientNetworks']=['127.0.0.1','bad-network']
+            (tenant/'tenant.json').write_text(json.dumps(network_config))
+            assert second.call('tenant')[0]==503
+            network_config.pop('allowedClientNetworks')
+            (tenant/'tenant.json').write_text(json.dumps(network_config))
+            assert second.call('tenant')[0]==200
+            print('PASS HTTP network policy: every endpoint, forged headers, OPTIONS, independent tenants and fail-closed configuration')
         finally: process.terminate(); process.wait(timeout=5)

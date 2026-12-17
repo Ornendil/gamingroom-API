@@ -551,3 +551,10 @@ that reach the day's limit. It does not reject reservations above the limit.
 Deploy `tenantSettings.php` and `public/api/tenant/index.php` together, then build
 and deploy the admin frontend and reload it to read the updated setting.
 Run `php tests/daily-sessions.php` for configuration regression checks.
+
+## Tenant network access
+
+The optional `allowedClientNetworks` list restricts the entire API to specified
+IPv4/IPv6 addresses or CIDR networks per tenant. Existing tenants stay unrestricted
+until configured. See [network access setup and tests](docs/NETWORK-ACCESS.md)
+for municipal/Døli locations, proxy requirements and safe activation.

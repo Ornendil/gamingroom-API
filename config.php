@@ -25,6 +25,15 @@ ApiTiming::start('bootstrap');
 require_once ROOT . '/bootstrap.php';
 ApiTiming::finish('bootstrap');
 
+require_once ROOT . '/clientAccess.php';
+if (!clientAccessAllowed($TENANT_CONFIG, $_SERVER)) {
+    http_response_code(403);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode(['status'=>'error','code'=>'NETWORK_NOT_ALLOWED','message'=>'Access from this network is not allowed']);
+    exit;
+}
+
 if (($TENANT_CONFIG['diagnosticTiming'] ?? false) === true) {
     header_register_callback(static function (): void {
         header('Server-Timing: ' . ApiTiming::headerValue());
